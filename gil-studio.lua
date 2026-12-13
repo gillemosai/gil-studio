@@ -667,6 +667,414 @@ local function apply_backgrounds()
   end
 end
 
+-- ============================================================================
+-- Selo animado da tela cheia: pílula com o @ + etiqueta "Segue aí!"
+-- ============================================================================
+local SCN_SELO     = "Gil Studio - Selo"
+local SCN_TAG      = "Gil Studio - Selo Etiqueta"
+local SRC_PILL     = "Gil Studio - Selo Pílula"
+local SRC_HANDLE   = "Gil Studio - Selo @"
+local SRC_TAG_BG   = "Gil Studio - Selo Etiqueta Fundo"
+local SRC_TAG_TXT  = "Gil Studio - Selo Etiqueta Texto"
+local SRC_ARROW    = "Gil Studio - Selo Mão"
+local SELO_OPACITY = "Gil Studio - Selo Opacidade"
+
+-- cores da marca em ABGR (formato do OBS)
+local C_NAVY   = 0xE0331A11 -- #111a33 com ~88% de opacidade
+local C_ORANGE = 0xFF1A7AFF -- #ff7a1a
+local C_WHITE  = 0xFFFFFFFF
+
+local sl = { t = 0, playing = false, test = false, exit_t = nil, last = {}, sig = {}, geo = nil, font = nil }
+
+local function sl_changed(key, vals)
+  local prev = sl.last[key]
+  local diff = prev == nil
+  if not diff then
+    for i = 1, #vals do if math.abs(vals[i] - prev[i]) > 0.01 then diff = true; break end end
+  end
+  if diff then sl.last[key] = vals end
+  return diff
+end
+
+local function selo_font()
+  if sl.font then return sl.font[1], sl.font[2] end
+  local face, style = "Inter", "ExtraBold"
+  if IS_WIN then face, style = "Segoe UI", "Bold"
+  elseif IS_MAC then face, style = "Helvetica Neue", "Bold"
+  else
+    local ok = false
+    local p = io.popen('fc-list "Inter:style=ExtraBold" 2>/dev/null')
+    if p then
+      local out = p:read("*a") or ""
+      p:close()
+      ok = out:find("Inter", 1, true) ~= nil
+    end
+    if not ok then face, style = "Sans", "Bold" end
+  end
+  sl.font = { face, style }
+  return face, style
+end
+
+local function selo_text_id() return IS_WIN and "text_gdiplus_v2" or "text_ft2_source_v2" end
+
+local function selo_color_id()
+  for _, id in ipairs({ "color_source_v3", "color_source_v2", "color_source" }) do
+    if filter_type_exists(id) then return id end
+  end
+  return "color_source_v3"
+end
+
+local function selo_text_fill(d, text, size, color)
+  color = color or C_WHITE
+  local face, style = selo_font()
+  local f = obs.obs_data_create()
+  obs.obs_data_set_string(f, "face", face)
+  obs.obs_data_set_string(f, "style", style)
+  obs.obs_data_set_int(f, "size", size)
+  obs.obs_data_set_int(f, "flags", style == "Bold" and 1 or 0)
+  obs.obs_data_set_obj(d, "font", f)
+  obs.obs_data_release(f)
+  obs.obs_data_set_string(d, "text", text)
+  obs.obs_data_set_int(d, "color", color)
+  obs.obs_data_set_int(d, "color1", color)
+  obs.obs_data_set_int(d, "color2", color)
+end
+
+local function selo_update_text(name, text, size, color)
+  local key = "txt:" .. name
+  local sig = text .. "|" .. size
+  if sl.sig[key] == sig then return end
+  local src = obs.obs_get_source_by_name(name)
+  if src == nil then return end
+  sl.sig[key] = sig
+  local d = obs.obs_data_create()
+  selo_text_fill(d, text, size, color)
+  obs.obs_source_update(src, d)
+  obs.obs_data_release(d)
+  obs.obs_source_release(src)
+end
+
+local function selo_update_color(name, w, h, color)
+  local key = "col:" .. name
+  local sig = string.format("%d|%d|%d", w, h, color)
+  if sl.sig[key] == sig then return end
+  local src = obs.obs_get_source_by_name(name)
+  if src == nil then return end
+  sl.sig[key] = sig
+  local d = obs.obs_data_create()
+  obs.obs_data_set_int(d, "color", color)
+  obs.obs_data_set_int(d, "width", w)
+  obs.obs_data_set_int(d, "height", h)
+  obs.obs_source_update(src, d)
+  obs.obs_data_release(d)
+  obs.obs_source_release(src)
+end
+
+local function selo_src_size(name)
+  local src = obs.obs_get_source_by_name(name)
+  if src == nil then return 0, 0 end
+  local w, h = obs.obs_source_get_width(src), obs.obs_source_get_height(src)
+  obs.obs_source_release(src)
+  return w, h
+end
+
+local function with_scene_item(scene_name, src_name, fn)
+  local ss = obs.obs_get_source_by_name(scene_name)
+  if ss == nil then return end
+  local sc = obs.obs_scene_from_source(ss)
+  if sc ~= nil then
+    local it = obs.obs_scene_find_source(sc, src_name)
+    if it ~= nil then fn(it) end
+  end
+  obs.obs_source_release(ss)
+end
+
+local function item_xform(it, x, y, sx, sy, rot, align, crop_r)
+  obs.obs_sceneitem_defer_update_begin(it)
+  obs.obs_sceneitem_set_alignment(it, align)
+  obs.obs_sceneitem_set_bounds_type(it, obs.OBS_BOUNDS_NONE)
+  obs.obs_sceneitem_set_rot(it, rot)
+  local crop = obs.obs_sceneitem_crop()
+  crop.right = crop_r or 0
+  obs.obs_sceneitem_set_crop(it, crop)
+  local pos = obs.vec2(); pos.x = x; pos.y = y
+  obs.obs_sceneitem_set_pos(it, pos)
+  local sc = obs.vec2(); sc.x = sx; sc.y = sy
+  obs.obs_sceneitem_set_scale(it, sc)
+  obs.obs_sceneitem_defer_update_end(it)
+end
+
+-- tamanhos e posições (tudo proporcional ao canvas; 1080p = 1.0)
+local function selo_layout()
+  local W, H = canvas()
+  local k = H / 1080
+  local handle = S.selo_handle
+  if handle == nil or handle == "" then handle = "@gillemosai" end
+  local tag = S.selo_tag or ""
+  local hs, ts = math.floor(56 * k + 0.5), math.floor(38 * k + 0.5)
+  selo_update_text(SRC_HANDLE, handle, hs)
+  selo_update_text(SRC_TAG_TXT, tag, ts)
+
+  local tw, th = selo_src_size(SRC_HANDLE)
+  if tw <= 0 or th <= 0 then tw, th = #handle * hs * 0.62, hs * 1.25 end
+  local aw0, ah0 = selo_src_size(SRC_ARROW)
+  if aw0 <= 0 or ah0 <= 0 then aw0, ah0 = 116, 95 end
+  local asc = 60 * k / ah0 -- a mãozinha 👈 (PNG) com ~60 px de altura em 1080p
+  local aw, ah = aw0 * asc, ah0 * asc
+  local ttw, tth = selo_src_size(SRC_TAG_TXT)
+  if ttw <= 0 or tth <= 0 then ttw, tth = #tag * ts * 0.6, ts * 1.25 end
+
+  local ph = math.floor(th + 22 * k + 0.5)
+  local pw = math.floor(tw + ph * 0.9 + 0.5)
+  local tagw = math.floor(ttw + 40 * k + 0.5)
+  local tagh = math.floor(tth + 14 * k + 0.5)
+  local tagon = tag ~= ""
+  local m = (S.margin and S.margin > 0) and S.margin or 48
+
+  -- bloco [pílula] [mãozinha] [etiqueta], centralizado pela largura total
+  local gap = 20 * k
+  local total = pw
+  if tagon then total = tagw + gap + aw + gap + pw end
+  local left = -total / 2
+  local tagx, arrx, pillx = 0, 0, 0
+  if tagon then
+    pillx = left + pw / 2
+    arrx = left + pw + gap + aw / 2
+    tagx = left + pw + gap + aw + gap + tagw / 2
+  end
+  local g = { W = W, H = H, k = k, tw = tw, th = th, pw = pw, ph = ph, tagw = tagw, tagh = tagh, tagon = tagon,
+              aw = aw, ah = ah, asc = asc, tagx = tagx, arrx = arrx, pillx = pillx,
+              cx = W / 2, cy = H - m * k - ph / 2 }
+  local sig = string.format("%d|%d|%d|%d|%d|%d|%d|%d|%d|%d", W, H, pw, ph, tagw, tagh, tw, th, aw, tagon and 1 or 0)
+  local first = sl.geo == nil
+  sl.geo = g
+  if sig == sl.sig.geo and not first then return end
+  sl.sig.geo = sig
+
+  selo_update_color(SRC_PILL, pw, ph, C_NAVY)
+  selo_update_color(SRC_TAG_BG, tagw, tagh, C_ORANGE)
+  -- dentro da cena do selo o centro da pílula é o centro do canvas
+  with_scene_item(SCN_SELO, SRC_PILL, function(it) item_xform(it, W / 2 + pillx, H / 2, 1, 1, 0, 0) end)
+  with_scene_item(SCN_TAG, SRC_TAG_BG, function(it) item_xform(it, W / 2, H / 2, 1, 1, 0, 0) end)
+  with_scene_item(SCN_TAG, SRC_TAG_TXT, function(it) item_xform(it, W / 2, H / 2, 1, 1, 0, 0) end)
+  sl.last = {}
+end
+
+-- parâmetros do filtro de forma (arredondar + borda) da pílula e da etiqueta
+local function selo_shape_params()
+  local g = sl.geo
+  if g == nil then return end
+  local d = registry[SRC_PILL]
+  if d then
+    local v = d.v
+    d.controlled = true
+    v.uv_x, v.uv_y, v.uv_w, v.uv_h = 0, 0, 1, 1
+    v.out_w, v.out_h, v.radius, v.border = g.pw, g.ph, g.ph / 2, math.max(2, 3 * g.k)
+    v.border_r, v.border_g, v.border_b, v.border_a = 1.0, 0.478, 0.102, 1
+  end
+  d = registry[SRC_TAG_BG]
+  if d then
+    local v = d.v
+    d.controlled = true
+    v.uv_x, v.uv_y, v.uv_w, v.uv_h = 0, 0, 1, 1
+    v.out_w, v.out_h, v.radius, v.border = g.tagw, g.tagh, g.tagh * 0.32, math.max(2, 3 * g.k)
+    v.border_r, v.border_g, v.border_b, v.border_a = 1, 1, 1, 1
+  end
+end
+
+local function selo_set_opacity(op)
+  local src = obs.obs_get_source_by_name(SCN_SELO)
+  if src == nil then return end
+  local f = obs.obs_source_get_filter_by_name(src, SELO_OPACITY)
+  if f ~= nil then
+    local d = obs.obs_data_create()
+    obs.obs_data_set_double(d, "opacity", op)
+    obs.obs_source_update(f, d)
+    obs.obs_data_release(d)
+    obs.obs_source_release(f)
+  end
+  obs.obs_source_release(src)
+end
+
+local function selo_set_visible(on)
+  if not S.scene or S.scene == "" then return end
+  with_scene_item(S.scene, SCN_SELO, function(it) obs.obs_sceneitem_set_visible(it, on) end)
+end
+
+-- cria tudo que o selo precisa (pode chamar quantas vezes quiser)
+local function selo_ensure()
+  if not S.scene or S.scene == "" then return false end
+  local main = obs.obs_get_source_by_name(S.scene)
+  if main == nil then return false end
+  if obs.obs_scene_from_source(main) == nil then obs.obs_source_release(main); return false end
+
+  local txt_id = selo_text_id()
+  local pill = get_or_create_source(SRC_PILL, selo_color_id(), function(d)
+    obs.obs_data_set_int(d, "color", C_NAVY); obs.obs_data_set_int(d, "width", 600); obs.obs_data_set_int(d, "height", 100)
+  end)
+  local handle = get_or_create_source(SRC_HANDLE, txt_id, function(d) selo_text_fill(d, "@gillemosai", 56) end)
+  local tagbg = get_or_create_source(SRC_TAG_BG, selo_color_id(), function(d)
+    obs.obs_data_set_int(d, "color", C_ORANGE); obs.obs_data_set_int(d, "width", 200); obs.obs_data_set_int(d, "height", 60)
+  end)
+  local legacy = obs.obs_get_source_by_name("Gil Studio - Selo Seta") -- versão antiga (seta de texto)
+  if legacy ~= nil then obs.obs_source_remove(legacy); obs.obs_source_release(legacy) end
+  local arrow = get_or_create_source(SRC_ARROW, "image_source", function(d) obs.obs_data_set_string(d, "file", asset("selo-mao.png")) end)
+  local tagtxt = get_or_create_source(SRC_TAG_TXT, txt_id, function(d) selo_text_fill(d, "Segue aí!", 38) end)
+  local tag_scene = get_or_create_scene(SCN_TAG)
+  local selo_scene = get_or_create_scene(SCN_SELO)
+
+  if pill and handle and arrow and tagbg and tagtxt and tag_scene and selo_scene then
+    add_to_scene(tag_scene, tagbg)
+    add_to_scene(tag_scene, tagtxt)
+    add_to_scene(selo_scene, pill)
+    add_to_scene(selo_scene, handle)
+    add_to_scene(selo_scene, arrow)
+    add_to_scene(selo_scene, tag_scene)
+    add_filter(selo_scene, "color_filter_v2", SELO_OPACITY, function(d) obs.obs_data_set_double(d, "opacity", 1.0) end)
+    ensure_shape_filter(SRC_PILL)
+    ensure_shape_filter(SRC_TAG_BG)
+
+    local mscene = obs.obs_scene_from_source(main)
+    if obs.obs_scene_find_source(mscene, SCN_SELO) == nil then
+      local mi = obs.obs_scene_add(mscene, selo_scene)
+      if mi ~= nil then
+        obs.obs_sceneitem_set_visible(mi, false)
+        obs.obs_sceneitem_set_order(mi, obs.OBS_ORDER_MOVE_TOP)
+        log("Selo da tela cheia criado na cena " .. S.scene)
+      end
+    end
+  end
+  for _, s in ipairs({ pill, handle, arrow, tagbg, tagtxt, tag_scene, selo_scene }) do
+    if s then obs.obs_source_release(s) end
+  end
+  obs.obs_source_release(main)
+  selo_layout()
+  return true
+end
+
+local function selo_stop()
+  if not sl.playing then return end
+  sl.playing = false
+  sl.exit_t = nil
+  selo_set_visible(false)
+end
+
+local function selo_on() return G.active and S.selo_on end
+
+-- um quadro da animação (dt = segundos desde o quadro anterior)
+local function selo_frame(dt)
+  local g = sl.geo
+  if g == nil then return end
+  sl.t = sl.t + dt
+  local t, k = sl.t, g.k
+  if sl.t < 1.0 then selo_layout(); g = sl.geo; k = g.k end
+
+  local hold = S.selo_secs or 0
+  if sl.test and hold <= 0 then hold = 6 end
+  if hold > 0 and not sl.exit_t and t >= hold then sl.exit_t = t end
+
+  -- pílula: sobe 40 px, cresce de 0,85 a 1 com "back" e aparece
+  local p = clamp(t / 0.45, 0, 1)
+  local e = EASINGS.back(p)
+  local off = 40 * k * (1 - e)
+  local sc = 0.85 + 0.15 * e
+  local op = 1 - (1 - p) ^ 2
+  if sl.exit_t then
+    local q = clamp((t - sl.exit_t) / 0.3, 0, 1)
+    off = off + 40 * k * q * q
+    op = op * (1 - q)
+    if q >= 1 then selo_stop(); return end
+  end
+
+  selo_shape_params()
+
+  if sl_changed("main", { g.cx, g.cy + off, sc * 1000 }) then
+    with_scene_item(S.scene, SCN_SELO, function(it)
+      local pos = obs.vec2(); pos.x = g.cx; pos.y = g.cy + off
+      obs.obs_sceneitem_set_pos(it, pos)
+      local s2 = obs.vec2(); s2.x = sc; s2.y = sc
+      obs.obs_sceneitem_set_scale(it, s2)
+    end)
+  end
+  if sl_changed("op", { op * 1000 }) then selo_set_opacity(op) end
+
+  -- texto do @: revela da esquerda para a direita, começando 0,15 s depois
+  local pt = clamp((t - 0.15) / 0.5, 0, 1)
+  local crop_r = math.floor(g.tw * (1 - EASINGS.cubic(pt)) + 0.5)
+  if sl_changed("crop", { crop_r }) then
+    with_scene_item(SCN_SELO, SRC_HANDLE, function(it)
+      item_xform(it, g.W / 2 + g.pillx - g.tw / 2, g.H / 2 - g.th / 2, 1, 1, 0, 5, crop_r)
+    end)
+  end
+
+  -- etiqueta: "pop" 0,6 s depois (0 -> 1,15 -> 1) e pulso a cada 2 s
+  local tp = (t - 0.6) / 0.4
+  local tsc, trot = 0, 14
+  if tp > 0 then
+    local u = clamp(tp, 0, 1)
+    if u < 0.6 then
+      local x = u / 0.6
+      tsc = 1.15 * (1 - (1 - x) ^ 2)
+    else
+      local x = (u - 0.6) / 0.4
+      tsc = lerp(1.15, 1, x * x * (3 - 2 * x))
+    end
+    trot = lerp(14, 6, 1 - (1 - u) ^ 3)
+    if tp >= 1 then
+      local c = (t - 1.0) % 2.0
+      if c < 0.5 then tsc = 1 + 0.03 * math.sin(math.pi * c / 0.5) end
+    end
+  end
+  local tvis = g.tagon and tsc > 0.01
+  if sl_changed("tag", { tsc * 1000, trot * 100, tvis and 1 or 0 }) then
+    with_scene_item(SCN_SELO, SCN_TAG, function(it)
+      obs.obs_sceneitem_set_visible(it, tvis)
+      if tvis then item_xform(it, g.W / 2 + g.tagx, g.H / 2, tsc, tsc, trot, 0) end
+    end)
+  end
+
+  -- seta: entra deslizando da esquerda e "cutuca" o @ a cada 1,2 s
+  local at = (t - 1.0) / 0.35
+  local ax, avis = 0, g.tagon and at > 0
+  if avis then
+    local u = clamp(at, 0, 1)
+    ax = 30 * k * (1 - u) ^ 3
+    if at >= 1 then
+      local c = (t - 1.35) % 1.2
+      if c < 0.4 then ax = -10 * k * math.sin(math.pi * c / 0.4) end
+    end
+  end
+  if sl_changed("arrow", { ax * 10, avis and 1 or 0 }) then
+    with_scene_item(SCN_SELO, SRC_ARROW, function(it)
+      obs.obs_sceneitem_set_visible(it, avis)
+      if avis then item_xform(it, g.W / 2 + g.arrx + ax, g.H / 2, g.asc, g.asc, 0, 0) end
+    end)
+  end
+end
+
+local function selo_start(test)
+  if not selo_on() then return end
+  if not selo_ensure() then
+    log("Selo: escolha a cena principal no painel (ou use 'Montar cenário completo').")
+    return
+  end
+  sl.t, sl.exit_t, sl.test, sl.last = 0, nil, test and true or false, {}
+  selo_layout()
+  -- prepara o primeiro quadro (invisível) antes de mostrar o item
+  with_scene_item(S.scene, SCN_SELO, function(it)
+    item_xform(it, sl.geo.cx, sl.geo.cy + 40 * sl.geo.k, 0.85, 0.85, 0, 0)
+  end)
+  selo_set_opacity(0)
+  sl.playing = true
+  selo_frame(0)
+  selo_set_visible(true)
+end
+
+-- saiu da tela cheia: o selo desce e some
+local function selo_leave()
+  if sl.playing and not sl.test and not sl.exit_t then sl.exit_t = sl.t end
+end
+
 local function build_scenario()
   local cam_ids = IS_WIN and { "dshow_input" } or (IS_MAC and { "macos-avcapture", "av_capture_input_v2", "av_capture_input" } or { "v4l2_input" })
   local scr_ids = IS_WIN and { "monitor_capture" } or (IS_MAC and { "screen_capture", "display_capture" } or { "xshm_input", "pipewire-screen-capture-source", "pipewire-desktop-capture-source" })
@@ -731,6 +1139,7 @@ local function build_scenario()
   st.last = {}
   go_to_layout(st.layout, true)
   apply_backgrounds()
+  selo_ensure()
   if not S.use_plugin then
     log("Cenário montado. Remoção de fundo: use o Gil Studio Matting e escolha 'Gil Studio Cam' na webcam.")
   elseif bgr_ok then
@@ -768,6 +1177,23 @@ local function switch_scene(name)
   if not name or name == "" then return end
   local src = obs.obs_get_source_by_name(name)
   if src ~= nil then obs.obs_frontend_set_current_scene(src); obs.obs_source_release(src) end
+end
+
+-- As teclas de layout mexem na cena principal: se o OBS estiver em outra cena
+-- (ex.: uma "Cena" vazia), volta para a principal, senão a saída fica preta.
+local function ensure_main_scene()
+  local cur = obs.obs_frontend_get_current_scene()
+  local cur_name = cur and obs.obs_source_get_name(cur) or ""
+  if cur then obs.obs_source_release(cur) end
+  if S.scene and cur_name ~= S.scene then switch_scene(S.scene) end
+end
+
+local function layout_key(layout)
+  return function()
+    ensure_main_scene()
+    go_to_layout(layout)
+    if layout == "full" then selo_start(false) else selo_leave() end
+  end
 end
 
 local function toggle_extra_scene()
@@ -809,15 +1235,15 @@ end
 -- Atalhos (teclado numérico por padrão)
 -- ============================================================================
 local HOTKEYS = {
-  { "sf_tl", "Gil Studio: câmera canto superior esquerdo", "OBS_KEY_NUM7", function() go_to_layout("tl") end },
-  { "sf_tr", "Gil Studio: câmera canto superior direito", "OBS_KEY_NUM9", function() go_to_layout("tr") end },
-  { "sf_bl", "Gil Studio: câmera canto inferior esquerdo", "OBS_KEY_NUM1", function() go_to_layout("bl") end },
-  { "sf_br", "Gil Studio: câmera canto inferior direito", "OBS_KEY_NUM3", function() go_to_layout("br") end },
-  { "sf_bc", "Gil Studio: câmera embaixo no centro", "OBS_KEY_NUM2", function() go_to_layout("bc") end },
-  { "sf_full", "Gil Studio: câmera em tela cheia", "OBS_KEY_NUM5", function() go_to_layout("full") end },
-  { "sf_split_l", "Gil Studio: lado a lado (câmera à esquerda)", "OBS_KEY_NUM4", function() go_to_layout("split_left") end },
-  { "sf_split_r", "Gil Studio: lado a lado (câmera à direita)", "OBS_KEY_NUM6", function() go_to_layout("split_right") end },
-  { "sf_screen", "Gil Studio: só a tela (esconde câmera)", "OBS_KEY_NUM8", function() go_to_layout("screen_only") end },
+  { "sf_tl", "Gil Studio: câmera canto superior esquerdo", "OBS_KEY_NUM7", layout_key("tl") },
+  { "sf_tr", "Gil Studio: câmera canto superior direito", "OBS_KEY_NUM9", layout_key("tr") },
+  { "sf_bl", "Gil Studio: câmera canto inferior esquerdo", "OBS_KEY_NUM1", layout_key("bl") },
+  { "sf_br", "Gil Studio: câmera canto inferior direito", "OBS_KEY_NUM3", layout_key("br") },
+  { "sf_bc", "Gil Studio: câmera embaixo no centro", "OBS_KEY_NUM2", layout_key("bc") },
+  { "sf_full", "Gil Studio: câmera em tela cheia", "OBS_KEY_NUM5", layout_key("full") },
+  { "sf_split_l", "Gil Studio: lado a lado (câmera à esquerda)", "OBS_KEY_NUM4", layout_key("split_left") },
+  { "sf_split_r", "Gil Studio: lado a lado (câmera à direita)", "OBS_KEY_NUM6", layout_key("split_right") },
+  { "sf_screen", "Gil Studio: só a tela (esconde câmera)", "OBS_KEY_NUM8", layout_key("screen_only") },
   { "sf_zoom", "Gil Studio: zoom no mouse (liga/desliga)", "OBS_KEY_NUM0", zoom_toggle },
   { "sf_zoom_in", "Gil Studio: aproximar mais", "OBS_KEY_NUMPLUS", zoom_in },
   { "sf_zoom_out", "Gil Studio: afastar", "OBS_KEY_NUMMINUS", zoom_out },
@@ -991,6 +1417,14 @@ function script_properties()
   obs.obs_properties_add_button(extra, "btn_voice", "Aplicar voz profissional no microfone", function() apply_voice_filters(); return false end)
   obs.obs_properties_add_button(extra, "btn_remove", "Remover filtros do Gil Studio", function() remove_shape_filters(); return false end)
 
+  local sg = obs.obs_properties_create()
+  obs.obs_properties_add_bool(sg, "selo_on", "Mostrar o selo quando a câmera estiver em tela cheia")
+  obs.obs_properties_add_text(sg, "selo_handle", "Seu @", obs.OBS_TEXT_DEFAULT)
+  obs.obs_properties_add_text(sg, "selo_tag", "Chamada (vazio = sem etiqueta)", obs.OBS_TEXT_DEFAULT)
+  obs.obs_properties_add_int(sg, "selo_secs", "Segundos na tela (0 = fica o tempo todo)", 0, 60, 1)
+  obs.obs_properties_add_button(sg, "btn_selo", "Testar selo agora", function() selo_start(true); return false end)
+  obs.obs_properties_add_group(p, "selo_group", "Selo da tela cheia", obs.OBS_GROUP_NORMAL, sg)
+
   fill_source_lists(p)
   return p
 end
@@ -1019,6 +1453,10 @@ function script_defaults(settings)
   obs.obs_data_set_default_double(settings, "zoom_step", 0.5)
   obs.obs_data_set_default_double(settings, "zoom_speed", 5.0)
   obs.obs_data_set_default_double(settings, "follow_speed", 4.0)
+  obs.obs_data_set_default_bool(settings, "selo_on", true)
+  obs.obs_data_set_default_string(settings, "selo_handle", "@gillemosai")
+  obs.obs_data_set_default_string(settings, "selo_tag", "Segue aí!")
+  obs.obs_data_set_default_int(settings, "selo_secs", 6)
 end
 
 local function read_settings(settings)
@@ -1057,6 +1495,10 @@ local function read_settings(settings)
   S.cam_bg_dark  = gi(settings, "cam_bg_dark")
   S.scene_extra  = gs(settings, "scene_extra")
   S.mic          = gs(settings, "mic")
+  S.selo_on      = gb(settings, "selo_on")
+  S.selo_handle  = gs(settings, "selo_handle")
+  S.selo_tag     = gs(settings, "selo_tag")
+  S.selo_secs    = gi(settings, "selo_secs")
   local shape    = gs(settings, "shape")
   local layout   = gs(settings, "layout")
   return shape, layout
@@ -1078,6 +1520,12 @@ function script_update(settings)
                                tostring(S.cam_bg_blur), tostring(S.cam_bg_dark) }, "|")
   if bgkey ~= last_bg then last_bg = bgkey; apply_backgrounds() end
 
+  if not selo_on() then
+    selo_stop()
+  elseif S.scene and S.scene ~= "" then
+    selo_ensure()
+  end
+
   if not G.active then
     for _, d in pairs(registry) do d.controlled = false end
     return
@@ -1089,6 +1537,9 @@ function script_update(settings)
 end
 
 local function on_frontend_event(event)
+  if event == obs.OBS_FRONTEND_EVENT_FINISHED_LOADING and selo_on() and not S.auto_build then
+    selo_ensure()
+  end
   if event == obs.OBS_FRONTEND_EVENT_FINISHED_LOADING and S.auto_build then
     S.auto_build = false
     if G.settings then obs.obs_data_set_bool(G.settings, "auto_build", false) end
@@ -1119,6 +1570,7 @@ function script_unload()
 end
 
 function script_tick(seconds)
+  if sl.playing then selo_frame(seconds) end
   if not G.active or st.cur == nil then return end
   if st.anim_t < 1 then
     st.anim_t = math.min(1, st.anim_t + seconds / math.max(0.05, S.duration or 0.6))

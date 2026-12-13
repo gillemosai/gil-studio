@@ -5,6 +5,8 @@
 - A webcam passa a ser aberta pelo caminho fixo `/dev/v4l/by-id`, então não quebra ao reconectar a câmera
 - Matting: o buffer da câmera não corta mais o fps pela metade
 - `iniciar-estudio.sh`: nova opção `--sem-ia` para abrir só o OBS
+- Novo **selo animado** na tela cheia: pílula com o seu @, etiqueta "Segue aí!" e mãozinha apontando para o @. Seu @, a chamada, o tempo na tela e o liga/desliga ficam no painel do script, com o botão "Testar selo agora"
+- As teclas de layout voltam sozinhas para a cena principal (antes a saída ficava preta se o OBS estivesse em outra cena)
 
 ## 1.2.2 — 2026-12-09
 - Matting: novo modo **original** (tecla M ou `--modo original`): a câmera passa sem remover o fundo e sem rodar o modelo, para ficar mais rápido ou comparar

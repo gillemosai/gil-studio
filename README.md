@@ -45,6 +45,7 @@ O **Gil Studio** resolve isso dentro do próprio OBS, que é gratuito e de códi
 | 🧑‍💻 **Fundo com IA** | O **Gil Studio Matting** recorta você com o modelo Robust Video Matting na placa de vídeo, com cabelo e bordas bem definidos, e coloca o fundo que você escolher. |
 | 🖼️ **Fundos à sua escolha** | Um fundo para o cenário e outro para trás de você, com desfoque e escurecimento ajustáveis. Cinco fundos de tecnologia já vêm prontos. |
 | ⌨️ **Teclado numérico** | Todos os comandos já vêm configurados, e você pode trocar qualquer tecla. |
+| 🏷️ **Selo com o seu @** | Quando a câmera vai para a tela cheia, aparece embaixo no centro uma pílula com o seu @, uma etiqueta "Segue aí!" e uma mãozinha que aponta para o @. Tudo animado, e você troca o texto ou desliga no painel. |
 | 🎙️ **Voz profissional** | Um clique aplica redução de ruído, compressor e limitador no microfone. |
 | 🪄 **Montagem automática** | O instalador cria as cenas, o fundo e os filtros sozinho. |
 
@@ -178,6 +179,20 @@ Todas aparecem no painel do Gil Studio e mudam **ao vivo**, com animação:
 
 **Mais de um monitor?** Informe a posição do monitor gravado (por exemplo, `X = 1920` para um segundo monitor à direita de um Full HD). Se usar escala do Windows (125%, 150%), preencha a largura e a altura reais.
 
+## 🏷️ Selo com o seu @
+
+Quando você aperta a tecla da câmera em tela cheia, o selo entra embaixo no centro: a pílula com o seu @ fica à esquerda, a mãozinha 👈 aponta para ele e a etiqueta "Segue aí!" fica à direita e some tudo depois de alguns segundos. Para deixar com o seu nome:
+
+1. No OBS, abra **Ferramentas > Scripts** e clique em **gil-studio.lua**.
+2. Role até o grupo **Selo da tela cheia**.
+3. Em **Seu @**, escreva o seu perfil (por exemplo `@seunome`).
+4. Em **Chamada**, mude o texto da etiqueta ou apague tudo para ficar sem etiqueta e sem mãozinha (só o seu @).
+5. Em **Segundos na tela**, escolha quanto tempo o selo fica. Use `0` para ele ficar enquanto a câmera estiver em tela cheia.
+6. Para desligar, tire a marca de **Mostrar o selo quando a câmera estiver em tela cheia**.
+7. Clique em **Testar selo agora** para ver como ficou, sem precisar mudar de layout.
+
+As mudanças valem na hora, sem reiniciar o OBS.
+
 ## 🎞️ Gravação recomendada (RTX 3060 ou similar)
 
 | Opção | Valor |
@@ -234,6 +249,8 @@ git clone https://github.com/gillemosai/gil-studio.git /tmp/gil-studio && bash /
 The installer registers the script, finds your webcam, builds the scene automatically on the next OBS launch and offers to install **Gil Studio Matting** (AI background removal with Robust Video Matting on NVIDIA GPUs, ~2.5 GB).
 
 **Windows:** download the ZIP, then in OBS go to *Tools > Scripts > +* and pick `gil-studio.lua`, then click *Montar cenário completo*. For AI background removal, install Python 3 and run `matting\instalar-matting-windows.bat`.
+
+**Full-screen badge:** when the camera goes full screen, a badge with your handle, a "Segue aí!" tag and a pointing hand 👈 (aimed at the handle, with the tag on the right) animates in at the bottom center. To use your own name or turn it off, go to *Tools > Scripts > gil-studio.lua > Selo da tela cheia*: change *Seu @* and *Chamada* (empty hides the tag and the hand), set the seconds on screen, untick the checkbox to disable it, or press *Testar selo agora* to preview.
 
 **Keys** (Num Lock on): `7 9 1 3` corners · `2` bottom center · `5` full-screen camera · `4 6` side by side · `8` screen only · `0` mouse zoom · `+ −` zoom level · `/` camera shape · `*` extra scene.
 
