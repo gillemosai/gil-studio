@@ -112,7 +112,7 @@ O instalador:
 
 Ao abrir o Gil Studio pelo iniciador, o computador é preparado para gravar sem engasgar. **Quando o OBS fecha, tudo volta ao normal**, mesmo que ele feche com erro. Nada pede senha de administrador.
 
-**No Linux** (`iniciar-estudio.sh` ou o atalho Gil Studio Estúdio):
+**No Linux** (`iniciar-estudio.sh` ou o atalho Gil Studio):
 - perfil de energia em **desempenho**;
 - placa NVIDIA em **desempenho máximo** (quando o sistema permite);
 - **notificações sem balão**, para não aparecerem na gravação da tela;
@@ -127,6 +127,16 @@ Ao abrir o Gil Studio pelo iniciador, o computador é preparado para gravar sem 
 Se algum passo não existir no seu computador, ele é pulado e o OBS abre do mesmo jeito. O registro fica em `/tmp/gil-studio-otimizar.log` (Linux).
 
 **Para desligar:** abra com `--sem-otimizar` (ou, no Linux, com `GIL_STUDIO_SEM_OTIMIZAR=1`). Exemplo: `iniciar-estudio.sh --sem-otimizar`.
+
+### 🚀 Extra: Dynamic Boost da NVIDIA (notebooks, Linux)
+
+Muitos notebooks com placa NVIDIA RTX vêm com o **Dynamic Boost** desligado no Linux. Ele deixa a placa usar mais energia quando precisa (numa RTX 3060 Laptop, de 115 W para 130 W). Ajuda no fundo com IA e em jogos. Na gravação comum a diferença é pequena, porque o OBS grava com o NVENC, um chip separado. Liga uma vez só e continua ligado depois de reiniciar:
+
+```bash
+sudo bash extras/dynamic-boost-linux.sh ligar
+```
+
+Se o seu notebook não liberar o recurso, o script desfaz tudo sozinho. Para conferir: `bash extras/dynamic-boost-linux.sh status` (o "enforced.power.limit" sobe para o valor máximo). Para desligar: `sudo bash extras/dynamic-boost-linux.sh desligar`. Na bateria, a BIOS de muitos notebooks desliga o Dynamic Boost; isso é normal.
 
 ## 🚀 Primeiro uso
 
