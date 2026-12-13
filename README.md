@@ -90,7 +90,7 @@ O instalador:
 - deixa o cenário para ser **montado automaticamente** quando o OBS abrir;
 - oferece instalar o **Gil Studio Matting** (fundo com IA, cerca de 2,5 GB).
 
-**3.** Abra o **Gil Studio Estúdio** no menu de aplicativos. Ele liga o Matting e abre o OBS já usando a placa NVIDIA. Se você não instalou o Matting, abra o OBS normalmente.
+**3.** Abra o **Gil Studio Estúdio** no menu de aplicativos. Ele liga o Matting e abre o OBS já usando a placa NVIDIA, com o [modo gravação](#-modo-gravação) ligado. Se você não instalou o Matting, abra o OBS normalmente.
 
 **Atualizar:** rode o comando do passo 2 de novo, com o OBS fechado. Suas cenas e o Matting instalado são mantidos.
 
@@ -104,7 +104,29 @@ O instalador:
 
 **4.** Clique em **Montar cenário completo**.
 
-**5.** *(Opcional, fundo com IA)* Instale o [Python 3](https://www.python.org/downloads/) marcando **Add python.exe to PATH**, dê dois cliques em `matting\instalar-matting-windows.bat` e depois abra `matting\iniciar-matting.bat`. No OBS, troque a webcam para **OBS Virtual Camera**.
+**5.** *(Opcional)* Para abrir o OBS já com o [modo gravação](#-modo-gravação) ligado, dê dois cliques em `iniciar-estudio.bat`.
+
+**6.** *(Opcional, fundo com IA)* Instale o [Python 3](https://www.python.org/downloads/) marcando **Add python.exe to PATH**, dê dois cliques em `matting\instalar-matting-windows.bat` e depois abra `matting\iniciar-matting.bat`. No OBS, troque a webcam para **OBS Virtual Camera**.
+
+## ⚡ Modo gravação
+
+Ao abrir o Gil Studio pelo iniciador, o computador é preparado para gravar sem engasgar. **Quando o OBS fecha, tudo volta ao normal**, mesmo que ele feche com erro. Nada pede senha de administrador.
+
+**No Linux** (`iniciar-estudio.sh` ou o atalho Gil Studio Estúdio):
+- perfil de energia em **desempenho**;
+- placa NVIDIA em **desempenho máximo** (quando o sistema permite);
+- **notificações sem balão**, para não aparecerem na gravação da tela;
+- sem descanso de tela nem suspensão enquanto o OBS estiver aberto;
+- webcam sem queda automática de fps em pouca luz.
+
+**No Windows** (`iniciar-estudio.bat`):
+- plano de energia **Alto desempenho**;
+- **notificações do Windows desligadas**;
+- OBS aberto com prioridade alta.
+
+Se algum passo não existir no seu computador, ele é pulado e o OBS abre do mesmo jeito. O registro fica em `/tmp/gil-studio-otimizar.log` (Linux).
+
+**Para desligar:** abra com `--sem-otimizar` (ou, no Linux, com `GIL_STUDIO_SEM_OTIMIZAR=1`). Exemplo: `iniciar-estudio.sh --sem-otimizar`.
 
 ## 🚀 Primeiro uso
 
@@ -249,6 +271,8 @@ git clone https://github.com/gillemosai/gil-studio.git /tmp/gil-studio && bash /
 The installer registers the script, finds your webcam, builds the scene automatically on the next OBS launch and offers to install **Gil Studio Matting** (AI background removal with Robust Video Matting on NVIDIA GPUs, ~2.5 GB).
 
 **Windows:** download the ZIP, then in OBS go to *Tools > Scripts > +* and pick `gil-studio.lua`, then click *Montar cenário completo*. For AI background removal, install Python 3 and run `matting\instalar-matting-windows.bat`.
+
+**Recording mode:** the launchers (`iniciar-estudio.sh` on Linux, `iniciar-estudio.bat` on Windows) switch to a high-performance power plan, silence notifications and keep the screen awake while OBS is open, then restore everything when OBS closes. Use `--sem-otimizar` to turn it off.
 
 **Full-screen badge:** when the camera goes full screen, a badge with your handle, a "Segue aí!" tag and a pointing hand 👉 (aimed at the handle, on its left) and the tag on the right, so it reads "👉 @handle, follow!" animates in at the bottom center. To use your own name or turn it off, go to *Tools > Scripts > gil-studio.lua > Selo da tela cheia*: change *Seu @* and *Chamada* (empty hides the tag and the hand), set the seconds on screen, untick the checkbox to disable it, or press *Testar selo agora* to preview.
 

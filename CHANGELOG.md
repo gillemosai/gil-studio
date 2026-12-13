@@ -5,6 +5,7 @@
 - A webcam passa a ser aberta pelo caminho fixo `/dev/v4l/by-id`, então não quebra ao reconectar a câmera
 - Matting: o buffer da câmera não corta mais o fps pela metade
 - `iniciar-estudio.sh`: nova opção `--sem-ia` para abrir só o OBS
+- Novo **modo gravação** nos iniciadores (`iniciar-estudio.sh` e o novo `iniciar-estudio.bat` para Windows): energia em alto desempenho, notificações sem balão, sem descanso de tela, NVIDIA em desempenho máximo e webcam com fps fixo. Tudo volta ao normal quando o OBS fecha, sem pedir senha. Desliga com `--sem-otimizar`
 - Novo **selo animado** na tela cheia: pílula com o seu @, etiqueta "Segue aí!" e mãozinha apontando para o @. Seu @, a chamada, o tempo na tela e o liga/desliga ficam no painel do script, com o botão "Testar selo agora"
 - As teclas de layout voltam sozinhas para a cena principal (antes a saída ficava preta se o OBS estivesse em outra cena)
 
