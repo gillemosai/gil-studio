@@ -46,7 +46,7 @@ O **Gil Studio** resolve isso dentro do próprio OBS, que é gratuito e de códi
 | 🖼️ **Fundos à sua escolha** | Um fundo para o cenário e outro para trás de você, com desfoque e escurecimento ajustáveis. Cinco fundos de tecnologia já vêm prontos. |
 | ⌨️ **Teclado numérico** | Todos os comandos já vêm configurados, e você pode trocar qualquer tecla. |
 | 🏷️ **Selo com o seu @** | Quando a câmera vai para a tela cheia, aparece embaixo no centro uma pílula com o seu @, uma etiqueta "Segue aí!" e uma mãozinha que aponta para o @. Tudo animado, e você troca o texto ou desliga no painel. |
-| 🎙️ **Voz profissional** | Um clique aplica redução de ruído, compressor e limitador no microfone. |
+| 🎙️ **Voz profissional** | Um clique aplica no microfone redução de ruído com IA (RNNoise), portão de ruído (silencia ventilador e ar-condicionado quando você não fala), compressor e limitador. |
 | 🪄 **Montagem automática** | O instalador cria as cenas, o fundo e os filtros sozinho. |
 
 ## 👀 Veja funcionando

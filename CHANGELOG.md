@@ -9,6 +9,7 @@
 - Novo **selo animado** na tela cheia: pílula com o seu @, etiqueta "Segue aí!" e mãozinha apontando para o @. Seu @, a chamada, o tempo na tela e o liga/desliga ficam no painel do script, com o botão "Testar selo agora"
 - As teclas de layout voltam sozinhas para a cena principal (antes a saída ficava preta se o OBS estivesse em outra cena)
 - Extra: `extras/dynamic-boost-linux.sh` liga o Dynamic Boost da NVIDIA em notebooks no Linux (ex.: RTX 3060 Laptop de 115 W para 130 W), e desfaz sozinho se o notebook não suportar
+- Voz profissional: novo portão de ruído depois da redução de ruído, para silenciar ventilador e ar-condicionado entre as frases
 
 ## 1.2.2 — 2026-12-09
 - Matting: novo modo **original** (tecla M ou `--modo original`): a câmera passa sem remover o fundo e sem rodar o modelo, para ficar mais rápido ou comparar
