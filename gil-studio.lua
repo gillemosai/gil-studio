@@ -819,7 +819,7 @@ local function selo_layout()
   if tw <= 0 or th <= 0 then tw, th = #handle * hs * 0.62, hs * 1.25 end
   local aw0, ah0 = selo_src_size(SRC_ARROW)
   if aw0 <= 0 or ah0 <= 0 then aw0, ah0 = 116, 95 end
-  local asc = 60 * k / ah0 -- a mãozinha 👈 (PNG) com ~60 px de altura em 1080p
+  local asc = 60 * k / ah0 -- a mãozinha 👉 (PNG) com ~60 px de altura em 1080p
   local aw, ah = aw0 * asc, ah0 * asc
   local ttw, tth = selo_src_size(SRC_TAG_TXT)
   if ttw <= 0 or tth <= 0 then ttw, tth = #tag * ts * 0.6, ts * 1.25 end
@@ -831,16 +831,16 @@ local function selo_layout()
   local tagon = tag ~= ""
   local m = (S.margin and S.margin > 0) and S.margin or 48
 
-  -- bloco [pílula] [mãozinha] [etiqueta], centralizado pela largura total
+  -- bloco [mãozinha] [pílula] [etiqueta], centralizado pela largura total
   local gap = 20 * k
   local total = pw
   if tagon then total = tagw + gap + aw + gap + pw end
   local left = -total / 2
   local tagx, arrx, pillx = 0, 0, 0
   if tagon then
-    pillx = left + pw / 2
-    arrx = left + pw + gap + aw / 2
-    tagx = left + pw + gap + aw + gap + tagw / 2
+    arrx = left + aw / 2
+    pillx = left + aw + gap + pw / 2
+    tagx = left + aw + gap + pw + gap + tagw / 2
   end
   local g = { W = W, H = H, k = k, tw = tw, th = th, pw = pw, ph = ph, tagw = tagw, tagh = tagh, tagon = tagon,
               aw = aw, ah = ah, asc = asc, tagx = tagx, arrx = arrx, pillx = pillx,
@@ -1038,10 +1038,10 @@ local function selo_frame(dt)
   local ax, avis = 0, g.tagon and at > 0
   if avis then
     local u = clamp(at, 0, 1)
-    ax = 30 * k * (1 - u) ^ 3
+    ax = -30 * k * (1 - u) ^ 3
     if at >= 1 then
       local c = (t - 1.35) % 1.2
-      if c < 0.4 then ax = -10 * k * math.sin(math.pi * c / 0.4) end
+      if c < 0.4 then ax = 10 * k * math.sin(math.pi * c / 0.4) end
     end
   end
   if sl_changed("arrow", { ax * 10, avis and 1 or 0 }) then

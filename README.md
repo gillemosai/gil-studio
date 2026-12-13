@@ -181,7 +181,7 @@ Todas aparecem no painel do Gil Studio e mudam **ao vivo**, com animação:
 
 ## 🏷️ Selo com o seu @
 
-Quando você aperta a tecla da câmera em tela cheia, o selo entra embaixo no centro: a pílula com o seu @ fica à esquerda, a mãozinha 👈 aponta para ele e a etiqueta "Segue aí!" fica à direita e some tudo depois de alguns segundos. Para deixar com o seu nome:
+Quando você aperta a tecla da câmera em tela cheia, o selo entra embaixo no centro: a mãozinha 👉 aponta para a pílula com o seu @ e a etiqueta "Segue aí!" fica logo depois, à direita. Lê-se assim: 👉 @seunome, segue aí! e some tudo depois de alguns segundos. Para deixar com o seu nome:
 
 1. No OBS, abra **Ferramentas > Scripts** e clique em **gil-studio.lua**.
 2. Role até o grupo **Selo da tela cheia**.
@@ -250,7 +250,7 @@ The installer registers the script, finds your webcam, builds the scene automati
 
 **Windows:** download the ZIP, then in OBS go to *Tools > Scripts > +* and pick `gil-studio.lua`, then click *Montar cenário completo*. For AI background removal, install Python 3 and run `matting\instalar-matting-windows.bat`.
 
-**Full-screen badge:** when the camera goes full screen, a badge with your handle, a "Segue aí!" tag and a pointing hand 👈 (aimed at the handle, with the tag on the right) animates in at the bottom center. To use your own name or turn it off, go to *Tools > Scripts > gil-studio.lua > Selo da tela cheia*: change *Seu @* and *Chamada* (empty hides the tag and the hand), set the seconds on screen, untick the checkbox to disable it, or press *Testar selo agora* to preview.
+**Full-screen badge:** when the camera goes full screen, a badge with your handle, a "Segue aí!" tag and a pointing hand 👉 (aimed at the handle, on its left) and the tag on the right, so it reads "👉 @handle, follow!" animates in at the bottom center. To use your own name or turn it off, go to *Tools > Scripts > gil-studio.lua > Selo da tela cheia*: change *Seu @* and *Chamada* (empty hides the tag and the hand), set the seconds on screen, untick the checkbox to disable it, or press *Testar selo agora* to preview.
 
 **Keys** (Num Lock on): `7 9 1 3` corners · `2` bottom center · `5` full-screen camera · `4 6` side by side · `8` screen only · `0` mouse zoom · `+ −` zoom level · `/` camera shape · `*` extra scene.
 
