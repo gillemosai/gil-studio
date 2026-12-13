@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Studio Flow Matting — remoção de fundo de alta qualidade para o OBS
+Gil Studio Matting — remoção de fundo de alta qualidade para o OBS
 ====================================================================
 Usa o modelo Robust Video Matting (RVM) na placa de vídeo para recortar você
 da webcam com bordas suaves e cabelo bem definido, coloca o fundo que você
@@ -67,12 +67,12 @@ PADRAO = {
     "escurecer_fundo": 0,    # 0 a 80 (%): escurece o fundo para você ficar em destaque
 }
 
-# O Studio Flow (script do OBS) escreve aqui a imagem escolhida para trás da pessoa
-ARQ_FUNDO_OBS = os.path.join(os.path.expanduser("~"), ".studio-flow-fundo-camera.txt")
+# O Gil Studio (script do OBS) escreve aqui a imagem escolhida para trás da pessoa
+ARQ_FUNDO_OBS = os.path.join(os.path.expanduser("~"), ".gil-studio-fundo-camera.txt")
 
 
 def log(msg):
-    print(f"[Studio Flow Matting] {msg}", flush=True)
+    print(f"[Gil Studio Matting] {msg}", flush=True)
 
 
 # ---------------------------------------------------------------------------
@@ -162,6 +162,12 @@ class Camera:
         backend = cv2.CAP_DSHOW if IS_WIN else (cv2.CAP_V4L2 if IS_LINUX else cv2.CAP_ANY)
         if isinstance(origem, str) and origem.isdigit():
             origem = int(origem)
+        elif IS_LINUX and isinstance(origem, str) and origem.startswith("/dev/"):
+            # Caminho fixo (by-id) -> /dev/videoN -> índice inteiro: o OpenCV só
+            # aplica MJPG/FPS de verdade abrindo por índice com CAP_V4L2.
+            real = os.path.realpath(origem)
+            if real.startswith("/dev/video") and real[len("/dev/video"):].isdigit():
+                origem = int(real[len("/dev/video"):])
         self.cap = cv2.VideoCapture(origem, backend)
         if not self.cap.isOpened():
             self.cap = cv2.VideoCapture(origem)
@@ -171,7 +177,9 @@ class Camera:
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, largura)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, altura)
         self.cap.set(cv2.CAP_PROP_FPS, fps)
-        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        # Buffer 1 derrubava o fps pela metade (11 em vez de 23). A thread de
+        # leitura já guarda só o último quadro, então 4 mantém a latência baixa.
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 4)
         self.frame = None
         self.novo = threading.Event()
         self.rodando = True
@@ -229,7 +237,7 @@ def escolher_camera_auto(dispositivo_virtual):
     reais = []
     for dev, nome in listar_cameras():
         low = nome.lower()
-        if dev == dispositivo_virtual or any(x in low for x in ("loopback", "virtual", "studio flow", "dummy")):
+        if dev == dispositivo_virtual or any(x in low for x in ("loopback", "virtual", "studio flow", "gil studio", "dummy")):
             continue
         reais.append((dev, low))
     for dev, low in reais:
@@ -402,6 +410,9 @@ def rodar(cfg):
     log(f"Modelo: {cfg['modelo']} · {w}x{h} · qualidade {ratio:.3f}")
 
     origem = cfg["camera"]
+    if isinstance(origem, str) and origem.startswith("/dev/") and not os.path.exists(origem):
+        log(f"Câmera configurada não encontrada ({origem}). Escolhendo automaticamente.")
+        origem = "auto"
     if origem == "auto":
         origem = escolher_camera_auto(cfg.get("dispositivo_virtual", ""))
     log(f"Webcam: {origem}")
@@ -410,7 +421,7 @@ def rodar(cfg):
     comp = Compositor(cfg, dev, dtype, w, h)
     rec = [None] * 4
 
-    janela = "Studio Flow Matting (Q para sair)"
+    janela = "Gil Studio Matting (Q para sair)"
     if cfg["preview"]:
         cv2.namedWindow(janela, cv2.WINDOW_NORMAL)
         cv2.resizeWindow(janela, 640, 360)
@@ -515,7 +526,7 @@ def teste_imagem(cfg, entrada, saida):
 
 def main():
     cfg = carregar_config()
-    ap = argparse.ArgumentParser(description="Studio Flow Matting — remoção de fundo de alta qualidade para o OBS")
+    ap = argparse.ArgumentParser(description="Gil Studio Matting — remoção de fundo de alta qualidade para o OBS")
     ap.add_argument("--camera", help="índice (0, 1...) ou caminho (/dev/video2). Padrão: auto")
     ap.add_argument("--largura", type=int)
     ap.add_argument("--altura", type=int)

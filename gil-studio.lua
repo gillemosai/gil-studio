@@ -1,6 +1,6 @@
 --[[
 ================================================================================
-  Studio Flow para OBS  ·  v1.1.0
+  Gil Studio para OBS  ·  v1.3.0
   Layouts animados de câmera, formas (círculo/quadrado/retângulo),
   zoom que segue o mouse e atalhos no teclado numérico.
 
@@ -15,18 +15,18 @@ local obs = obslua
 local ffi = require("ffi")
 local bit = require("bit")
 
-local VERSION     = "1.2.0"
-local FILTER_ID   = "studio_flow_shape"
-local FILTER_NAME = "Studio Flow - Forma"
+local VERSION     = "1.3.0"
+local FILTER_ID   = "gil_studio_shape"
+local FILTER_NAME = "Gil Studio - Forma"
 
 -- Nomes usados pelo botão "Montar cenário completo"
-local SCN_MAIN   = "Studio Flow"
-local SCN_CAM    = "Studio Flow - Câmera"
-local SRC_BG     = "Studio Flow - Fundo"
-local SRC_CAM_BG = "Studio Flow - Fundo da Câmera"
-local SRC_WEBCAM = "Studio Flow - Webcam"
-local SRC_SCREEN = "Studio Flow - Tela"
-local BGR_FILTER_NAME = "Studio Flow - Remover Fundo"
+local SCN_MAIN   = "Gil Studio"
+local SCN_CAM    = "Gil Studio - Câmera"
+local SRC_BG     = "Gil Studio - Fundo"
+local SRC_CAM_BG = "Gil Studio - Fundo da Câmera"
+local SRC_WEBCAM = "Gil Studio - Webcam"
+local SRC_SCREEN = "Gil Studio - Tela"
+local BGR_FILTER_NAME = "Gil Studio - Remover Fundo"
 
 local IS_WIN = ffi.os == "Windows"
 local FUNDOS = {
@@ -56,7 +56,7 @@ local registry = {}
 -- ============================================================================
 -- Utilidades
 -- ============================================================================
-local function log(msg) obs.script_log(obs.LOG_INFO, "[Studio Flow] " .. msg) end
+local function log(msg) obs.script_log(obs.LOG_INFO, "[Gil Studio] " .. msg) end
 local function clamp(v, a, b) if v < a then return a elseif v > b then return b end return v end
 local function lerp(a, b, t) return a + (b - a) * t end
 
@@ -139,7 +139,7 @@ local function init_mouse()
 end
 
 -- ============================================================================
--- Filtro "Studio Flow - Forma": recorta, arredonda, faz círculo e borda
+-- Filtro "Gil Studio - Forma": recorta, arredonda, faz círculo e borda
 -- ============================================================================
 local SHADER = [[
 uniform float4x4 ViewProj;
@@ -550,7 +550,7 @@ local function remove_shape_filters()
     if f ~= nil then obs.obs_source_filter_remove(s, f); obs.obs_source_release(f) end
   end)
   registry = {}
-  log("Filtros do Studio Flow removidos.")
+  log("Filtros do Gil Studio removidos.")
 end
 
 local function filter_type_exists(id)
@@ -649,10 +649,10 @@ local function set_image_file(name, file)
   obs.obs_source_release(src)
 end
 
--- arquivo que o Studio Flow Matting observa para trocar o fundo atrás da pessoa
+-- arquivo que o Gil Studio Matting observa para trocar o fundo atrás da pessoa
 local function shared_bg_path()
   local home = os.getenv("HOME") or os.getenv("USERPROFILE") or ""
-  return home .. "/.studio-flow-fundo-camera.txt"
+  return home .. "/.gil-studio-fundo-camera.txt"
 end
 
 local function apply_backgrounds()
@@ -732,7 +732,7 @@ local function build_scenario()
   go_to_layout(st.layout, true)
   apply_backgrounds()
   if not S.use_plugin then
-    log("Cenário montado. Remoção de fundo: use o Studio Flow Matting e escolha 'Studio Flow Cam' na webcam.")
+    log("Cenário montado. Remoção de fundo: use o Gil Studio Matting e escolha 'Gil Studio Cam' na webcam.")
   elseif bgr_ok then
     log("Cenário montado com remoção de fundo.")
   else
@@ -743,17 +743,17 @@ end
 local function apply_voice_filters()
   local src = obs.obs_get_source_by_name(S.mic or "")
   if src == nil then log("Escolha o microfone na lista antes de aplicar a voz profissional."); return end
-  add_filter(src, "noise_suppress_filter_v2", "Studio Flow - Redução de ruído", function(d)
+  add_filter(src, "noise_suppress_filter_v2", "Gil Studio - Redução de ruído", function(d)
     obs.obs_data_set_string(d, "method", "rnnoise")
   end)
-  add_filter(src, "compressor_filter", "Studio Flow - Compressor", function(d)
+  add_filter(src, "compressor_filter", "Gil Studio - Compressor", function(d)
     obs.obs_data_set_double(d, "ratio", 4.0)
     obs.obs_data_set_double(d, "threshold", -20.0)
     obs.obs_data_set_int(d, "attack_time", 6)
     obs.obs_data_set_int(d, "release_time", 60)
     obs.obs_data_set_double(d, "output_gain", 3.0)
   end)
-  add_filter(src, "limiter_filter", "Studio Flow - Limitador", function(d)
+  add_filter(src, "limiter_filter", "Gil Studio - Limitador", function(d)
     obs.obs_data_set_double(d, "threshold", -1.5)
     obs.obs_data_set_int(d, "release_time", 60)
   end)
@@ -809,25 +809,25 @@ end
 -- Atalhos (teclado numérico por padrão)
 -- ============================================================================
 local HOTKEYS = {
-  { "sf_tl", "Studio Flow: câmera canto superior esquerdo", "OBS_KEY_NUM7", function() go_to_layout("tl") end },
-  { "sf_tr", "Studio Flow: câmera canto superior direito", "OBS_KEY_NUM9", function() go_to_layout("tr") end },
-  { "sf_bl", "Studio Flow: câmera canto inferior esquerdo", "OBS_KEY_NUM1", function() go_to_layout("bl") end },
-  { "sf_br", "Studio Flow: câmera canto inferior direito", "OBS_KEY_NUM3", function() go_to_layout("br") end },
-  { "sf_bc", "Studio Flow: câmera embaixo no centro", "OBS_KEY_NUM2", function() go_to_layout("bc") end },
-  { "sf_full", "Studio Flow: câmera em tela cheia", "OBS_KEY_NUM5", function() go_to_layout("full") end },
-  { "sf_split_l", "Studio Flow: lado a lado (câmera à esquerda)", "OBS_KEY_NUM4", function() go_to_layout("split_left") end },
-  { "sf_split_r", "Studio Flow: lado a lado (câmera à direita)", "OBS_KEY_NUM6", function() go_to_layout("split_right") end },
-  { "sf_screen", "Studio Flow: só a tela (esconde câmera)", "OBS_KEY_NUM8", function() go_to_layout("screen_only") end },
-  { "sf_zoom", "Studio Flow: zoom no mouse (liga/desliga)", "OBS_KEY_NUM0", zoom_toggle },
-  { "sf_zoom_in", "Studio Flow: aproximar mais", "OBS_KEY_NUMPLUS", zoom_in },
-  { "sf_zoom_out", "Studio Flow: afastar", "OBS_KEY_NUMMINUS", zoom_out },
-  { "sf_follow", "Studio Flow: travar/seguir o mouse no zoom", "OBS_KEY_NUMPERIOD", function() st.follow = not st.follow end },
-  { "sf_shape", "Studio Flow: trocar formato da câmera", "OBS_KEY_NUMSLASH", cycle_shape },
-  { "sf_scene", "Studio Flow: alternar cena extra", "OBS_KEY_NUMASTERISK", toggle_extra_scene },
-  { "sf_circle", "Studio Flow: câmera circular", nil, function() set_shape("circle") end },
-  { "sf_square", "Studio Flow: câmera quadrada", nil, function() set_shape("square") end },
-  { "sf_rect", "Studio Flow: câmera retangular", nil, function() set_shape("rect") end },
-  { "sf_main", "Studio Flow: ir para a cena principal", nil, function() switch_scene(S.scene) end },
+  { "sf_tl", "Gil Studio: câmera canto superior esquerdo", "OBS_KEY_NUM7", function() go_to_layout("tl") end },
+  { "sf_tr", "Gil Studio: câmera canto superior direito", "OBS_KEY_NUM9", function() go_to_layout("tr") end },
+  { "sf_bl", "Gil Studio: câmera canto inferior esquerdo", "OBS_KEY_NUM1", function() go_to_layout("bl") end },
+  { "sf_br", "Gil Studio: câmera canto inferior direito", "OBS_KEY_NUM3", function() go_to_layout("br") end },
+  { "sf_bc", "Gil Studio: câmera embaixo no centro", "OBS_KEY_NUM2", function() go_to_layout("bc") end },
+  { "sf_full", "Gil Studio: câmera em tela cheia", "OBS_KEY_NUM5", function() go_to_layout("full") end },
+  { "sf_split_l", "Gil Studio: lado a lado (câmera à esquerda)", "OBS_KEY_NUM4", function() go_to_layout("split_left") end },
+  { "sf_split_r", "Gil Studio: lado a lado (câmera à direita)", "OBS_KEY_NUM6", function() go_to_layout("split_right") end },
+  { "sf_screen", "Gil Studio: só a tela (esconde câmera)", "OBS_KEY_NUM8", function() go_to_layout("screen_only") end },
+  { "sf_zoom", "Gil Studio: zoom no mouse (liga/desliga)", "OBS_KEY_NUM0", zoom_toggle },
+  { "sf_zoom_in", "Gil Studio: aproximar mais", "OBS_KEY_NUMPLUS", zoom_in },
+  { "sf_zoom_out", "Gil Studio: afastar", "OBS_KEY_NUMMINUS", zoom_out },
+  { "sf_follow", "Gil Studio: travar/seguir o mouse no zoom", "OBS_KEY_NUMPERIOD", function() st.follow = not st.follow end },
+  { "sf_shape", "Gil Studio: trocar formato da câmera", "OBS_KEY_NUMSLASH", cycle_shape },
+  { "sf_scene", "Gil Studio: alternar cena extra", "OBS_KEY_NUMASTERISK", toggle_extra_scene },
+  { "sf_circle", "Gil Studio: câmera circular", nil, function() set_shape("circle") end },
+  { "sf_square", "Gil Studio: câmera quadrada", nil, function() set_shape("square") end },
+  { "sf_rect", "Gil Studio: câmera retangular", nil, function() set_shape("rect") end },
+  { "sf_main", "Gil Studio: ir para a cena principal", nil, function() switch_scene(S.scene) end },
 }
 local hotkey_ids = {}
 
@@ -858,7 +858,7 @@ end
 -- ============================================================================
 function script_description()
   return [[
-<h2>Studio Flow <small>v]] .. VERSION .. [[</small></h2>
+<h2>Gil Studio <small>v]] .. VERSION .. [[</small></h2>
 <p>Layouts animados, câmera em <b>círculo / quadrado / retângulo</b>,
 zoom que <b>segue o mouse</b> e atalhos no <b>teclado numérico</b> (Num Lock ligado).</p>
 <table cellpadding="3">
@@ -921,13 +921,13 @@ end
 function script_properties()
   local p = obs.obs_properties_create()
 
-  obs.obs_properties_add_bool(p, "active", "Ativar Studio Flow")
+  obs.obs_properties_add_bool(p, "active", "Ativar Gil Studio")
 
   local setup = p
   obs.obs_properties_add_button(setup, "btn_build", "Montar cenário completo (cenas + fundo + filtros)", function(props, prop)
     build_scenario(); fill_source_lists(props); return true
   end)
-  obs.obs_properties_add_bool(setup, "use_plugin", "Usar plugin do OBS para remover o fundo (em vez do Studio Flow Matting)")
+  obs.obs_properties_add_bool(setup, "use_plugin", "Usar plugin do OBS para remover o fundo (em vez do Gil Studio Matting)")
   obs.obs_properties_add_text(setup, "webcam_device", "Webcam no Linux (ex.: /dev/video2)", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_list(setup, "scene", "Cena principal", obs.OBS_COMBO_TYPE_LIST, obs.OBS_COMBO_FORMAT_STRING)
   obs.obs_properties_add_list(setup, "camera", "Câmera (fonte ou cena)", obs.OBS_COMBO_TYPE_LIST, obs.OBS_COMBO_FORMAT_STRING)
@@ -989,7 +989,7 @@ function script_properties()
   obs.obs_properties_add_list(extra, "scene_extra", "Cena extra (tecla *)", obs.OBS_COMBO_TYPE_LIST, obs.OBS_COMBO_FORMAT_STRING)
   obs.obs_properties_add_list(extra, "mic", "Microfone", obs.OBS_COMBO_TYPE_LIST, obs.OBS_COMBO_FORMAT_STRING)
   obs.obs_properties_add_button(extra, "btn_voice", "Aplicar voz profissional no microfone", function() apply_voice_filters(); return false end)
-  obs.obs_properties_add_button(extra, "btn_remove", "Remover filtros do Studio Flow", function() remove_shape_filters(); return false end)
+  obs.obs_properties_add_button(extra, "btn_remove", "Remover filtros do Gil Studio", function() remove_shape_filters(); return false end)
 
   fill_source_lists(p)
   return p
