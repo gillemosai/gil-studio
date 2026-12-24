@@ -98,7 +98,9 @@ O instalador:
 
 **1.** Instale o [OBS Studio](https://obsproject.com).
 
-**2.** Baixe este repositório (botão **Code > Download ZIP**) e extraia para uma pasta fixa, por exemplo `C:\Users\SEU_USUARIO\Documents\gil-studio`.
+**2.** Baixe este repositório. (botão **Code > Download ZIP**)
+
+**2.1** Extraia para uma pasta fixa, por exemplo `C:\Users\SEU_USUARIO\Documents\gil-studio`.
 
 **3.** No OBS, abra **Ferramentas > Scripts**, clique em **`+`** e escolha `gil-studio.lua`.
 
